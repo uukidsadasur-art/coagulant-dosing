@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>โปรแกรมเกลี่ยปริมาณสารตกตะกอน (ppm) &amp; ออกแบบฟอร์มรายงาน</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <style id="dynamic-print-style"></style>
+</head>
+<body>
+  <header class="topbar no-print">
+    <div class="brand">
+      <div class="brand-icon">💧</div>
+      <div>
+        <h1>ระบบเกลี่ยปริมาณสารตกตะกอน (PACL / ALUM)</h1>
+        <p>คำนวณ ppm = (Kg ÷ m³) × 1000 • คุมกรอบ Jar test ±20% • คงยอดรวมและคงเหลือสิ้นเดือนเป๊ะ 100%</p>
+      </div>
+    </div>
+    <nav class="tabs">
+      <button class="tab-btn active" data-tab="data">1. ข้อมูลดิบ &amp; เกลี่ยค่า ppm</button>
+      <button class="tab-btn" data-tab="pdf">2. แบบฟอร์มรายงาน &amp; Export PDF</button>
+      <button class="tab-btn" data-tab="templates">3. จัดการแม่แบบฟอร์ม</button>
+    </nav>
+  </header>
+
+  <main class="container">
+    <!-- ==================== TAB 1: DATA & OPTIMIZER ==================== -->
+    <section id="tab-data" class="tab-panel active">
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">ข้อมูลทั่วไปของเดือน &amp; เงื่อนไขการเกลี่ย</h2>
+          <div class="btn-group">
+            <button class="btn" id="btn-load-sample">📋 โหลดข้อมูลตัวอย่าง (ALUM)</button>
+            <button class="btn" id="btn-open-paste">📥 วางข้อมูลจาก Excel / Sheets (วางทีละ 10 เดือนได้)</button>
+            <button class="btn" id="btn-export-csv">📤 Export CSV</button>
+            <button class="btn btn-primary" id="btn-optimize">⚡ เกลี่ยเดือนนี้</button>
+            <button class="btn btn-success" id="btn-optimize-all">⚡ เกลี่ยทุกเดือน</button>
+          </div>
+        </div>
+
+        <div id="month-bar" class="month-bar"></div>
+
+        <div class="grid-form">
+          <div class="field">
+            <label>พื้นที่กิจการ / โครงการ</label>
+            <input type="text" id="meta-site" value="โครงการวังจันทร์-วัลเลย์" />
+          </div>
+          <div class="field">
+            <label>ชื่อสารเคมี</label>
+            <input type="text" id="meta-chemical" value="ALUM" />
+          </div>
+          <div class="field">
+            <label>ประจำเดือน</label>
+            <input type="text" id="meta-month" value="ตุลาคม" />
+          </div>
+          <div class="field">
+            <label>ยอดยกมาต้นเดือน (Kg) *ห้ามเปลี่ยน</label>
+            <input type="number" step="0.01" id="meta-opening" value="5396.23" />
+          </div>
+          <div class="field">
+            <label>เกณฑ์ Jar test ยอมรับได้ (±%)</label>
+            <input type="number" step="1" min="1" max="100" id="opt-tolerance" value="20" />
+          </div>
+          <div class="field">
+            <label>วิธีเชื่อมค่า Jar test ระหว่างสัปดาห์</label>
+            <select id="opt-jar-mode">
+              <option value="forward">ใช้ค่าสัปดาห์ล่าสุดต่อเนื่อง (Step)</option>
+              <option value="nearest">อิงวันที่ทำ Jar test ใกล้สุด</option>
+              <option value="linear">เกลี่ยไล่ระดับเชิงเส้น (Linear)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>รูปแบบการเกลี่ยตัวเลข</label>
+            <select id="opt-style">
+              <option value="balanced">สมดุลเกาะค่า Jar test</option>
+              <option value="smooth">เรียบเนียนต่อเนื่อง (Smooth)</option>
+              <option value="natural">ธรรมชาติ (มีสวิงเล็กน้อยในกรอบ)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>เครื่องมือสร้างวันที่</label>
+            <div class="btn-group">
+              <input type="month" id="gen-month-picker" style="width: 135px" />
+              <button class="btn btn-sm" id="btn-gen-days">สร้างวันที่</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- KPI Verification Cards -->
+      <div class="kpi-grid" id="kpi-grid"></div>
+
+      <!-- Warnings -->
+      <div id="warnings-box"></div>
+
+      <!-- Chart -->
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">กราฟเปรียบเทียบความเข้มข้น: ppm เดิม vs ppm ใหม่ (เทียบกรอบ Jar test ±20%)</h2>
+          <div class="chart-legend">
+            <span class="legend-item"><span class="legend-swatch" style="background:#ef4444"></span> ppm เดิม</span>
+            <span class="legend-item"><span class="legend-swatch" style="background:#0284c7"></span> ppm ใหม่ (หลังเกลี่ย)</span>
+            <span class="legend-item"><span class="legend-swatch" style="background:#16a34a"></span> ค่า Jar test</span>
+            <span class="legend-item"><span class="legend-swatch" style="background:rgba(34,197,94,0.25); height:10px;"></span> กรอบ ±20%</span>
+          </div>
+        </div>
+        <div class="chart-box" id="ppm-chart"></div>
+      </div>
+
+      <!-- Daily Data Table -->
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">ตารางข้อมูลรายวัน (แก้ไขได้ทุกช่อง — ช่องสีฟ้าคือค่าที่คำนวณ/เกลี่ยใหม่)</h2>
+          <div class="btn-group">
+            <button class="btn btn-sm" id="btn-add-row">+ เพิ่มแถว</button>
+            <button class="btn btn-sm" id="btn-fill-work">✓ ติ๊กงาน "ผลิต" ทั้งเดือน</button>
+            <button class="btn btn-sm" id="btn-unlock-all">🔓 ปลดล็อกทุกวัน</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table" id="daily-table">
+            <thead>
+              <tr>
+                <th title="ล็อกไม่ให้ระบบเปลี่ยนค่าวันนี้">ล็อก</th>
+                <th>วันที่</th>
+                <th>เลขที่ใบเบิก</th>
+                <th>รับเข้า (Kg)</th>
+                <th>ผู้รับ</th>
+                <th>เบิกเก่า (Kg)</th>
+                <th>น้ำดิบ (m³)</th>
+                <th>ppm เดิม</th>
+                <th style="background:#bae6fd">เบิกใหม่ (Kg)</th>
+                <th style="background:#bae6fd">ppm ใหม่</th>
+                <th style="background:#fef08a">Jar test</th>
+                <th>กรอบ ±20%</th>
+                <th>สถานะ</th>
+                <th>คงเหลือใหม่ (Kg)</th>
+                <th>รายละเอียดงาน</th>
+                <th>ผู้เบิก</th>
+                <th>ผู้อนุมัติ</th>
+                <th>หมายเหตุ</th>
+                <th>ลบ</th>
+              </tr>
+            </thead>
+            <tbody id="daily-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: FORM PREVIEW & PDF EXPORT ==================== -->
+    <section id="tab-pdf" class="tab-panel">
+      <div class="card pdf-controls no-print">
+        <div class="card-header">
+          <h2 class="card-title">ตั้งค่าหน้ากระดาษ A4 &amp; Export PDF</h2>
+          <div class="btn-group">
+            <button class="btn" id="btn-print-all-pdf">📚 พิมพ์ / Export PDF ทุกเดือน</button>
+            <button class="btn btn-success" id="btn-print-pdf">🖨️ Export PDF เดือนนี้ (A4)</button>
+          </div>
+        </div>
+        <div class="grid-form">
+          <div class="field">
+            <label>เลือกแบบฟอร์ม</label>
+            <select id="pdf-template-select"></select>
+          </div>
+          <div class="field">
+            <label>ระยะขอบบน (mm)</label>
+            <input type="number" id="margin-top" min="2" max="30" value="8" />
+          </div>
+          <div class="field">
+            <label>ระยะขอบล่าง (mm)</label>
+            <input type="number" id="margin-bottom" min="2" max="30" value="8" />
+          </div>
+          <div class="field">
+            <label>ระยะขอบซ้าย (mm)</label>
+            <input type="number" id="margin-left" min="2" max="30" value="8" />
+          </div>
+          <div class="field">
+            <label>ระยะขอบขวา (mm)</label>
+            <input type="number" id="margin-right" min="2" max="30" value="8" />
+          </div>
+          <div class="field">
+            <label>ขนาดตัวอักษรตาราง (pt)</label>
+            <input type="number" id="pdf-font-size" step="0.2" min="6.5" max="12" value="8.8" />
+          </div>
+        </div>
+
+        <div class="grid-form" style="margin-top: 12px; padding-top: 12px; border-top: 1px solid #e2e8f0;">
+          <div class="field">
+            <label>ผู้รายงาน (ชื่อ)</label>
+            <input type="text" id="sig1-name" />
+          </div>
+          <div class="field">
+            <label>ตำแหน่งผู้รายงาน</label>
+            <input type="text" id="sig1-pos" />
+          </div>
+          <div class="field">
+            <label>วันที่ผู้รายงาน</label>
+            <input type="text" id="sig1-date" />
+          </div>
+          <div class="field">
+            <label>ผู้ตรวจสอบ (ชื่อ)</label>
+            <input type="text" id="sig2-name" />
+          </div>
+          <div class="field">
+            <label>ตำแหน่งผู้ตรวจสอบ</label>
+            <input type="text" id="sig2-pos" />
+          </div>
+          <div class="field">
+            <label>วันที่ผู้ตรวจสอบ</label>
+            <input type="text" id="sig2-date" />
+          </div>
+        </div>
+      </div>
+
+      <div class="a4-preview-wrapper">
+        <div id="a4-preview-container"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: TEMPLATE MANAGER ==================== -->
+    <section id="tab-templates" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">จัดการแบบฟอร์ม (รองรับการเพิ่ม/แก้ไขแบบฟอร์มในอนาคต)</h2>
+          <div class="btn-group">
+            <button class="btn btn-primary" id="btn-new-template">+ สร้างแบบฟอร์มใหม่</button>
+            <button class="btn" id="btn-clone-template">📄 คัดลอกแบบฟอร์มที่เลือก</button>
+            <button class="btn" id="btn-export-templates">📤 Export แม่แบบ (JSON)</button>
+            <label class="btn" style="margin:0">
+              📥 Import แม่แบบ (JSON)
+              <input type="file" id="input-import-templates" accept=".json" style="display:none" />
+            </label>
+          </div>
+        </div>
+
+        <div class="template-grid">
+          <div>
+            <h3 style="margin-top:0; font-size:14px;">รายการแบบฟอร์มทั้งหมด</h3>
+            <div id="template-list"></div>
+          </div>
+          <div id="template-editor"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Paste Modal (Smart Column Mapper + Multi-Month) -->
+  <div class="modal-backdrop" id="paste-modal">
+    <div class="modal" style="max-width: 1020px;">
+      <div class="card-header">
+        <h2 class="card-title">วางข้อมูลจาก Excel / Google Sheets (จัดลำดับคอลัมน์เองได้ &amp; แยกเดือนอัตโนมัติ)</h2>
+        <button class="btn btn-sm" id="btn-close-paste">✕ ปิด</button>
+      </div>
+      <p style="margin-top:0; color:#475569; font-size:13px;">
+        ก๊อปปี้ข้อมูลจาก Excel หรือ Google Sheets (วางทีเดียว 1 เดือน หรือ 10 เดือนรวดก็ได้) แล้ววางลงในช่องด้านล่าง ระบบจะตรวจจับคอลัมน์และแยกเดือนให้อัตโนมัติ หากลำดับคอลัมน์ไม่ตรงสามารถเลือกปรับจาก Dropdown เหนือตารางตัวอย่างได้ทันที
+      </p>
+      <div class="field">
+        <label>1. วางข้อมูลที่นี่ (Ctrl+V)</label>
+        <textarea id="paste-textarea" rows="6" placeholder="วางข้อมูลจาก Excel / Google Sheets ที่นี่ (จะมีหรือไม่มีหัวตารางก็ได้)"></textarea>
+      </div>
+      <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin:10px 0;">
+        <div style="display:flex; flex-wrap:wrap; align-items:center; gap:14px;">
+          <label style="display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:600; cursor:pointer;">
+            <input type="checkbox" id="paste-has-header" />
+            แถวแรกเป็นหัวตาราง (Header)
+          </label>
+          <label style="display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:600;">
+            รูปแบบวันที่:
+            <select id="paste-date-order" style="padding:4px 8px; border:1px solid #cbd5e1; border-radius:6px; font-family:inherit; font-size:12.5px;">
+              <option value="auto">ตรวจจับอัตโนมัติ (แนะนำ)</option>
+              <option value="DMY">วัน/เดือน/ปี (DD/MM/YYYY)</option>
+              <option value="MDY">เดือน/วัน/ปี (MM/DD/YYYY)</option>
+            </select>
+          </label>
+        </div>
+        <span id="paste-summary-badge" style="font-size:12.5px; color:#0369a1; font-weight:600;"></span>
+      </div>
+      <div id="paste-preview-wrap" class="table-wrap" style="max-height: 260px; display:none;">
+        <table class="data-table" id="paste-preview-table" style="min-width: 700px;"></table>
+      </div>
+      <div class="btn-group" style="margin-top:12px; justify-content:flex-end;">
+        <button class="btn" id="btn-cancel-paste">ยกเลิก</button>
+        <button class="btn btn-primary" id="btn-apply-paste">นำเข้าข้อมูลทั้งหมด &amp; แยกเดือนอัตโนมัติ</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="optimizer.js"></script>
+  <script src="importer.js"></script>
+  <script src="templates.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
